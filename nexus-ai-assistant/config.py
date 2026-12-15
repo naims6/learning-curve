@@ -7,9 +7,9 @@ load_dotenv()
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 GEMINI_MODEL = os.environ["GEMINI_MODEL"]
 
-INPUT_PRICE = float(os.getenv("INPUT_PRICE_PER_MILLION", "0"))
+INPUT_PRICE = float(os.getenv("INPUT_PRICE_PER_MILLION", "0.1"))
 
-OUTPUT_PRICE = float(os.getenv("OUTPUT_PRICE_PER_MILLION", "0"))
+OUTPUT_PRICE = float(os.getenv("OUTPUT_PRICE_PER_MILLION", "0.5"))
 
 MAX_TOOL_ROUNDS = int(os.getenv("MAX_TOOL_ROUNDS", "4"))
 
