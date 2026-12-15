@@ -29,7 +29,6 @@ async def get_weather(city: str) -> dict:
 
         place = results[0]
 
-
         weather = await get_json(
             client,
             "https://api.open-meteo.com/v1/forecast",
@@ -46,7 +45,6 @@ async def get_weather(city: str) -> dict:
                 "timezone": "auto",
             },
         )
-
         return {
             "city": place["name"],
             "country": place.get("country"),

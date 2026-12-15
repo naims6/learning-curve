@@ -29,7 +29,7 @@ async def convert_currency(amount: float, from_currency: str, to_currency: str) 
     async with httpx.AsyncClient() as client:
         data = await get_json(client, url)
 
-    print({"data": data}, "\n\n")
+    # print({"data": data}, "\n\n")
     rate = Decimal(str(data["rate"]))
     converted = Decimal(str(amount)) * rate
 
