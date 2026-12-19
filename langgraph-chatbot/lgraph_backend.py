@@ -45,8 +45,6 @@ graph.add_edge("chat_node", END)
 initial_state = {"messages": [HumanMessage(content="What is the capital of newziland")]}
 
 chatbot = graph.compile(checkpointer=checkpointer)
-
-
 # v1
 # for message_chunk, metadata in chatbot.stream(
 #     initial_state,

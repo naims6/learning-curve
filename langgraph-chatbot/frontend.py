@@ -1,8 +1,8 @@
 import uuid
 
 import streamlit as st
+from db_backend import chatbot, retrive_all_threads
 from langchain_core.messages import AIMessage, HumanMessage
-from lgraph_backend import chatbot
 
 
 # ********************************* UTILITY FN ****************
@@ -30,9 +30,7 @@ def generate_thread_id():
 
 
 def reset_chat():
-    thread_id = generate_thread_id()
-    st.session_state["thread_id"] = thread_id
-    add_thread(st.session_state["thread_id"])
+    st.session_state["thread_id"] = ""
     st.session_state["message_history"] = []
 
 
@@ -50,6 +48,14 @@ def load_conversation(thread_id):
     return state.values["messages"]
 
 
+def make_title(text: str, max_len: int = 36) -> str:
+    cleaned = " ".join(text.strip().split())
+    if len(cleaned) <= max_len:
+        return cleaned
+    short = cleaned[:max_len].rsplit(" ", 1)[0]
+    return f"{short}…"
+
+
 # *****************************************************
 
 # ************************************* Session Setup **********************
@@ -57,18 +63,19 @@ if "message_history" not in st.session_state:
     st.session_state["message_history"] = []
 
 if "thread_id" not in st.session_state:
-    st.session_state["thread_id"] = generate_thread_id()
+    st.session_state["thread_id"] = ""
 
 if "chat_threads" not in st.session_state:
-    st.session_state["chat_threads"] = []
+    st.session_state["chat_threads"] = retrive_all_threads()
 
-add_thread(st.session_state["thread_id"])
+if "thread_titles" not in st.session_state:
+    st.session_state["thread_titles"] = {}
 
 # *****************************************************
 
 user_input = st.chat_input("Type Here")
 
-# ********************************* SIDEBAR UI **************************
+# ****************** SIDEBAR UI *********************
 st.sidebar.title("LangGraph Chatbot")
 if st.sidebar.button("New Chat"):
     reset_chat()
@@ -76,7 +83,11 @@ if st.sidebar.button("New Chat"):
 st.sidebar.header("Conversation")
 
 for thread_id in st.session_state["chat_threads"][::-1]:
-    if st.sidebar.button(thread_id):
+    # title = st.session_state["thread_titles"].get(thread_id, "New Chat")
+    # is_active = thread_id == st.session_state["thread_id"]
+    # label = f"▸ {title}" if is_active else title
+
+    if st.sidebar.button(label=thread_id, key=f"thread_{thread_id}", use_container_width=True):
         st.session_state["thread_id"] = thread_id
         messages = load_conversation(thread_id)
         temp_messages = []
@@ -87,12 +98,15 @@ for thread_id in st.session_state["chat_threads"][::-1]:
                 content = message.content
             elif isinstance(message, AIMessage):
                 role = "assistant"
-                content = message.content[0]["text"]
+                content = (
+                    message.content[0]["text"]
+                    if isinstance(message.content, list) and message.content
+                    else message.content
+                )
             temp_messages.append({"role": role, "content": content})
 
         st.session_state["message_history"] = temp_messages
-
-
+        st.rerun()
 # *****************************************************
 
 
@@ -100,14 +114,20 @@ for message in st.session_state["message_history"]:
     with st.chat_message(message["role"]):
         st.text(message["content"])
 
-CONFIG = {"configurable": {"thread_id": st.session_state["thread_id"]}}
 
 if user_input:
+    if not st.session_state["thread_id"]:
+        thread_id = str(generate_thread_id())
+        st.session_state["thread_id"] = thread_id
+        add_thread(thread_id)
+        # st.session_state["thread_titles"][thread_id] = make_title(user_input)
+
     st.session_state["message_history"].append({"role": "user", "content": user_input})
 
     with st.chat_message("user"):
         st.text(user_input)
 
+    CONFIG = {"configurable": {"thread_id": st.session_state["thread_id"]}}
     # ai message
     with st.chat_message("assistant"):
         ai_message = st.write_stream(
@@ -119,8 +139,8 @@ if user_input:
                 )
             )
         )
-    print(ai_message)
 
     st.session_state["message_history"].append(
         {"role": "assistant", "content": ai_message}
     )
+    st.rerun()
