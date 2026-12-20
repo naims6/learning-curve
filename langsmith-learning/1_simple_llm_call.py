@@ -1,3 +1,5 @@
+import os
+
 from dotenv import load_dotenv
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import PromptTemplate
@@ -8,7 +10,9 @@ load_dotenv()
 # Simple one-line prompt
 prompt = PromptTemplate.from_template("{question}")
 
-model = ChatGoogleGenerativeAI()
+model = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash-lite", api_key=os.environ["GEMINI_API_KEY"]
+)
 parser = StrOutputParser()
 
 # Chain: prompt → model → parser
