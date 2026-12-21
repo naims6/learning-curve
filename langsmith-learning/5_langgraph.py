@@ -1,45 +1,50 @@
 # pip install -U langgraph langchain-openai pydantic python-dotenv langsmith
 
 import operator
-from typing import TypedDict, Annotated, List
+import os
+from typing import Annotated, TypedDict
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
-
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langgraph.graph import END, START, StateGraph
 from langsmith import traceable
-from langchain_openai import ChatOpenAI
-from langgraph.graph import StateGraph, START, END
+from pydantic import BaseModel, Field
 
 # ---------- Setup ----------
 load_dotenv()
-model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+model = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash-lite", api_key=os.environ["GEMINI_API_KEY"]
+)
+
 
 # ---------- Structured schema & model ----------
 class EvaluationSchema(BaseModel):
     feedback: str = Field(description="Detailed feedback for the essay")
     score: int = Field(description="Score out of 10", ge=0, le=10)
 
+
 structured_model = model.with_structured_output(EvaluationSchema)
 
 # ---------- Sample essay ----------
-essay2 = """India and AI Time
+essay2 = """BD and AI Time
 
-Now world change very fast because new tech call Artificial Intel… something (AI). India also want become big in this AI thing. If work hard, India can go top. But if no careful, India go back.
+Now world change very fast because new tech call Artificial Intel… something (AI). BD also want become big in this AI thing. If work hard, BD can go top. But if no careful, BD go back.
 
-India have many good. We have smart student, many engine-ear, and good IT peoples. Big company like TCS, Infosys, Wipro already use AI. Government also do program “AI for All”. It want AI in farm, doctor place, school and transport.
+BD have many good. We have smart student, many engine-ear, and good IT peoples. Big company like TCS, Infosys, Wipro already use AI. Government also do program “AI for All”. It want AI in farm, doctor place, school and transport.
 
 In farm, AI help farmer know when to put seed, when rain come, how stop bug. In health, AI help doctor see sick early. In school, AI help student learn good. Government office use AI to find bad people and work fast.
 
 But problem come also. First is many villager no have phone or internet. So AI not help them. Second, many people lose job because AI and machine do work. Poor people get more bad.
 
-One more big problem is privacy. AI need big big data. Who take care? India still make data rule. If no strong rule, AI do bad.
+One more big problem is privacy. AI need big big data. Who take care? BD still make data rule. If no strong rule, AI do bad.
 
-India must all people together – govern, school, company and normal people. We teach AI and make sure AI not bad. Also talk to other country and learn from them.
+BD must all people together – govern, school, company and normal people. We teach AI and make sure AI not bad. Also talk to other country and learn from them.
 
-If India use AI good way, we become strong, help poor and make better life. But if only rich use AI, and poor no get, then big bad thing happen.
+If BD use AI good way, we become strong, help poor and make better life. But if only rich use AI, and poor no get, then big bad thing happen.
 
-So, in short, AI time in India have many hope and many danger. We must go right road. AI must help all people, not only some. Then India grow big and world say "good job India".
+So, in short, AI time in BD have many hope and many danger. We must go right road. AI must help all people, not only some. Then BD grow big and world say "good job BD".
 """
+
 
 # ---------- LangGraph state ----------
 class UPSCState(TypedDict, total=False):
@@ -48,11 +53,16 @@ class UPSCState(TypedDict, total=False):
     analysis_feedback: str
     clarity_feedback: str
     overall_feedback: str
-    individual_scores: Annotated[List[int], operator.add]  # merges parallel lists
+    individual_scores: Annotated[list[int], operator.add]  # merges parallel lists
     avg_score: float
 
+
 # ---------- Traced node functions ----------
-@traceable(name="evaluate_language_fn", tags=["dimension:language"], metadata={"dimension": "language"})
+# @traceable(
+#     name="evaluate_language_fn",
+#     tags=["dimension:language"],
+#     metadata={"dimension": "language"},
+# )
 def evaluate_language(state: UPSCState):
     prompt = (
         "Evaluate the language quality of the following essay and provide feedback "
@@ -61,7 +71,12 @@ def evaluate_language(state: UPSCState):
     out = structured_model.invoke(prompt)
     return {"language_feedback": out.feedback, "individual_scores": [out.score]}
 
-@traceable(name="evaluate_analysis_fn", tags=["dimension:analysis"], metadata={"dimension": "analysis"})
+
+# @traceable(
+#     name="evaluate_analysis_fn",
+#     tags=["dimension:analysis"],
+#     metadata={"dimension": "analysis"},
+# )
 def evaluate_analysis(state: UPSCState):
     prompt = (
         "Evaluate the depth of analysis of the following essay and provide feedback "
@@ -70,7 +85,12 @@ def evaluate_analysis(state: UPSCState):
     out = structured_model.invoke(prompt)
     return {"analysis_feedback": out.feedback, "individual_scores": [out.score]}
 
-@traceable(name="evaluate_thought_fn", tags=["dimension:clarity"], metadata={"dimension": "clarity_of_thought"})
+
+# @traceable(
+#     name="evaluate_thought_fn",
+#     tags=["dimension:clarity"],
+#     metadata={"dimension": "clarity_of_thought"},
+# )
 def evaluate_thought(state: UPSCState):
     prompt = (
         "Evaluate the clarity of thought of the following essay and provide feedback "
@@ -79,18 +99,20 @@ def evaluate_thought(state: UPSCState):
     out = structured_model.invoke(prompt)
     return {"clarity_feedback": out.feedback, "individual_scores": [out.score]}
 
-@traceable(name="final_evaluation_fn", tags=["aggregate"])
+
+# @traceable(name="final_evaluation_fn", tags=["aggregate"])
 def final_evaluation(state: UPSCState):
     prompt = (
         "Based on the following feedback, create a summarized overall feedback.\n\n"
-        f"Language feedback: {state.get('language_feedback','')}\n"
-        f"Depth of analysis feedback: {state.get('analysis_feedback','')}\n"
-        f"Clarity of thought feedback: {state.get('clarity_feedback','')}\n"
+        f"Language feedback: {state.get('language_feedback', '')}\n"
+        f"Depth of analysis feedback: {state.get('analysis_feedback', '')}\n"
+        f"Clarity of thought feedback: {state.get('clarity_feedback', '')}\n"
     )
     overall = model.invoke(prompt).content
     scores = state.get("individual_scores", []) or []
     avg = (sum(scores) / len(scores)) if scores else 0.0
     return {"overall_feedback": overall, "avg_score": avg}
+
 
 # ---------- Build graph ----------
 graph = StateGraph(UPSCState)
@@ -120,7 +142,7 @@ if __name__ == "__main__":
             "tags": ["essay", "langgraph", "evaluation"],
             "metadata": {
                 "essay_length": len(essay2),
-                "model": "gpt-4o-mini",
+                "model": "gemini-3.5-flash-lite",
                 "dimensions": ["language", "analysis", "clarity"],
             },
         },

@@ -1,0 +1,6 @@
+{
+  "pdf_path": "/home/naims/Desktop/learning-curve/langsmith-learning/cv.pdf",
+  "chunk_size": 400,
+  "chunk_overlap": 50,
+  "embedding_model": "text-embedding-3-small"
+}
