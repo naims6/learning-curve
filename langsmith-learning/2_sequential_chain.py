@@ -7,12 +7,14 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 load_dotenv()
 
+os.environ["LANGSMITH_PROJECT"] = "Sequential LLM"
+
 prompt1 = PromptTemplate(
-    template="Generate a detailed report on {topic}", input_variables=["topic"]
+    template="Generate a detailed but small report on {topic}", input_variables=["topic"]
 )
 
 prompt2 = PromptTemplate(
-    template="Generate a 5 pointer summary from the following text \n {text}",
+    template="Generate a 2 pointer summary from the following text \n {text}",
     input_variables=["text"],
 )
 
@@ -24,6 +26,13 @@ parser = StrOutputParser()
 
 chain = prompt1 | model | parser | prompt2 | model | parser
 
-result = chain.invoke({"topic": "Unemployment in India"})
+config = {
+    "run_name": "Sequential Chain",
+    "customss": "cutom config test",
+    "tags": ["llm app", "report generation", "summarization"],
+    "metadata": {"model1": "gemini-3.5-flash-lite", "model1_temp": 0.1},
+}
+
+result = chain.invoke({"topic": "Unemployment in BD"}, config=config)
 
 print(result)
